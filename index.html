@@ -861,13 +861,15 @@ document.getElementById('btn-share-wa').addEventListener('click', () => {
   const t = lastTx;
   const lines = [
     'Aux. Sparepart - QHX56',
+    ' ',
     'Tipe: ' + t.typeLabel,
-    'Kode: ' + t.code,
-    'Nama: ' + t.name,
+    'QCode: ' + t.code,
+    'Description: ' + t.name,
+    ' ',
     'Qty: ' + t.qty + ' ' + t.unit,
-    'Referensi: ' + t.reference,
+    'PO No.: ' + t.reference,
     'Catatan: ' + (t.note || '-'),
-    'Operator: ' + t.operator,
+    'Submit by: ' + t.operator,
     'Waktu: ' + formatTime(t.time)
   ];
   window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank');
