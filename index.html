@@ -6,7 +6,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>SpareTrack — IN/OUT</title>
-<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script data-blocked-src="external"></script>
 <style>
   :root {
     --bg: #F0F4F8;
@@ -122,12 +122,8 @@
     position: relative; background: #1A2332;
     height: 220px; display: flex; align-items: center; justify-content: center; overflow: hidden;
   }
-  #qr-reader-in, #qr-reader-out {
-  width: 100% !important;
-  height: 220px !important;
-  object-fit: cover;
-  background: #1A2332;
-}
+  #qr-reader-in, #qr-reader-out { width: 100% !important; border: none !important; background: #1A2332; }
+  #qr-reader-in video, #qr-reader-out video { width: 100% !important; height: 220px !important; object-fit: cover; }
   #qr-reader-in img, #qr-reader-out img { display: none !important; }
   #qr-reader-in button, #qr-reader-out button { display: none !important; }
   .scan-placeholder {
@@ -219,6 +215,18 @@
   .success-actions { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 320px; }
   .btn-again { padding: 14px; border-radius: var(--radius); border: 1.5px solid var(--border); background: var(--surface); font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; font-family: inherit; -webkit-tap-highlight-color: transparent; }
   .btn-home { padding: 14px; border-radius: var(--radius); border: none; background: var(--ink); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; -webkit-tap-highlight-color: transparent; }
+  .btn-wa {
+    padding: 14px;
+    border-radius: var(--radius);
+    border: none;
+    background: #25D366;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    -webkit-tap-highlight-color: transparent;
+  }
 
   /* LOADING */
   .loading-overlay { display: none; position: fixed; inset: 0; background: rgba(26,35,50,0.45); z-index: 200; align-items: center; justify-content: center; flex-direction: column; gap: 16px; }
@@ -328,7 +336,7 @@
     </div>
     <div class="scan-area">
       <div class="scan-viewport">
-        <video id="qr-reader-in" style="width:100%;height:220px;" muted playsinline autoplay></video>
+        <div id="qr-reader-in" style="width:100%;height:220px;"></div>
         <div class="scan-placeholder" id="scan-placeholder-in">
           <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
             <rect x="4" y="4" width="40" height="40" rx="8" stroke="rgba(255,255,255,0.2)" stroke-width="2"/>
@@ -392,7 +400,7 @@
     </div>
     <div class="scan-area">
       <div class="scan-viewport">
-        <video id="qr-reader-out" style="width:100%;height:220px;" muted playsinline autoplay></video>
+        <div id="qr-reader-out" style="width:100%;height:220px;"></div>
         <div class="scan-placeholder" id="scan-placeholder-out">
           <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
             <rect x="4" y="4" width="40" height="40" rx="8" stroke="rgba(255,255,255,0.2)" stroke-width="2"/>
@@ -466,6 +474,7 @@
       <div class="success-actions">
         <button class="btn-again" id="btn-again">Transaksi Lagi</button>
         <button class="btn-home" id="btn-home-suc">Kembali ke Home</button>
+        <button class="btn-wa" id="btn-share-wa" type="button">Share WhatsApp</button>
       </div>
     </div>
   </div>
@@ -492,6 +501,9 @@ const MATERIALS = {};
 let currentMode = 'in';
 let scannedCode = null;
 let sessionIn = 0, sessionOut = 0;
+
+// last transaction snapshot (for WhatsApp share)
+let lastTx = null;
 
 // ── CLOCK ──
 function updateClock() {
@@ -543,7 +555,7 @@ function resetForm(mode) {
   }
 }
 
-// ── BARCODE SCANNER (ZXing 1D, iPhone Safari friendly, no ContinuousReader) ──
+// ── BARCODE SCANNER (ZXing, cocok untuk barcode 1D) ──
 const ZX = window.ZXing;
 let codeReader = null;
 let scannerRunning = { in: false, out: false };
@@ -557,14 +569,6 @@ function stopScanner(mode) {
   if (label) label.textContent = 'Scan Barcode';
   const ph = document.getElementById('scan-placeholder-' + mode);
   if (ph) ph.style.display = 'flex';
-}
-
-async function requestCameraPermission() {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode: { ideal: "environment" } },
-    audio: false
-  });
-  stream.getTracks().forEach(t => t.stop());
 }
 
 function onScanSuccess(mode, decodedText) {
@@ -600,15 +604,12 @@ function onScanSuccess(mode, decodedText) {
         document.getElementById('result-out').classList.add('visible');
         document.getElementById('submit-out').disabled = false;
       }
-
       if (data.status !== 'found') showToast('Material tidak ada di Master, kode disimpan');
     })
     .catch(() => {
       document.getElementById('loading').classList.remove('visible');
-
       scannedCode = decodedText;
       MATERIALS[decodedText] = { name: decodedText, unit: 'pcs', stock: 0 };
-
       if (mode === 'in') {
         document.getElementById('res-in-code').textContent = decodedText;
         document.getElementById('res-in-name').textContent = decodedText;
@@ -622,48 +623,59 @@ function onScanSuccess(mode, decodedText) {
         document.getElementById('result-out').classList.add('visible');
         document.getElementById('submit-out').disabled = false;
       }
-
       showToast('Offline: kode barcode disimpan langsung');
     });
 }
 
-async function startScanner(mode) {
+function startScanner(mode) {
   const videoId = 'qr-reader-' + mode;
   const ph = document.getElementById('scan-placeholder-' + mode);
   const label = document.getElementById('scan-btn-' + mode + '-label');
 
   if (!ZX) { showToast('Library scanner belum termuat'); return; }
 
+  // Toggle stop
   if (scannerRunning[mode]) { stopScanner(mode); return; }
 
-  try {
-    if (ph) ph.style.display = 'none';
-    if (label) label.textContent = 'Stop Kamera';
+  if (ph) ph.style.display = 'none';
+  if (label) label.textContent = 'Stop Kamera';
 
-    // init reader sekali (class ini umumnya ada di semua build ZXing)
-    if (!codeReader) codeReader = new ZX.BrowserMultiFormatReader();
-
-    // Paksa permission kamera muncul
-    await requestCameraPermission();
-
-    scannerRunning[mode] = true;
-
-    // Mulai decode (akan terus scan sampai kita stop)
-    await codeReader.decodeFromConstraints(
-      { video: { facingMode: { ideal: "environment" } }, audio: false },
-      videoId,
-      (result, err) => {
-        if (!scannerRunning[mode]) return;
-        if (result && result.getText) onScanSuccess(mode, result.getText());
-      }
-    );
-
-  } catch (err) {
-    scannerRunning[mode] = false;
-    if (ph) ph.style.display = 'flex';
-    if (label) label.textContent = 'Scan Barcode';
-    showToast('Gagal membuka kamera: ' + (err && err.message ? err.message : err));
+  // init sekali
+  if (!codeReader) {
+    const hints = new Map();
+    hints.set(ZX.DecodeHintType.POSSIBLE_FORMATS, [
+      ZX.BarcodeFormat.CODE_128,
+      ZX.BarcodeFormat.EAN_13,
+      ZX.BarcodeFormat.EAN_8,
+      ZX.BarcodeFormat.CODE_39,
+      ZX.BarcodeFormat.ITF,
+      ZX.BarcodeFormat.UPC_A,
+      ZX.BarcodeFormat.UPC_E
+    ]);
+    codeReader = new ZX.BrowserMultiFormatContinuousReader(hints, 300);
   }
+
+  codeReader.listVideoInputDevices()
+    .then(devices => {
+      if (!devices || devices.length === 0) throw new Error('Kamera tidak ditemukan');
+      // pilih kamera belakang jika ada
+      const back = devices.find(d => (d.label || '').toLowerCase().includes('back') || (d.label || '').toLowerCase().includes('rear'))
+        || devices[devices.length - 1];
+
+      scannerRunning[mode] = true;
+      codeReader.decodeFromVideoDevice(back.deviceId, videoId, (result, err) => {
+        if (!scannerRunning[mode]) return;
+        if (result && result.getText) {
+          onScanSuccess(mode, result.getText());
+        }
+      });
+    })
+    .catch(err => {
+      scannerRunning[mode] = false;
+      if (ph) ph.style.display = 'flex';
+      if (label) label.textContent = 'Scan Barcode';
+      showToast('Gagal membuka kamera: ' + (err && err.message ? err.message : err));
+    });
 }
 
 document.getElementById('scan-btn-in').addEventListener('click', () => startScanner('in'));
@@ -679,7 +691,6 @@ document.getElementById('manual-btn-out').addEventListener('click', () => {
   const code = prompt('Masukkan kode material:');
   if (code && code.trim()) onScanSuccess('out', code.trim().toUpperCase());
 });
-
 
 // ── QTY BUTTONS ──
 function setupQty(minusId, plusId, inputId) {
@@ -765,6 +776,19 @@ function doSubmit(mode) {
     document.getElementById('stat-out').textContent = sessionOut;
     addLogItem(mode, mat.name, ref, qty, now);
 
+    // store last transaction for WhatsApp share
+    lastTx = {
+      mode,
+      typeLabel: mode === 'in' ? 'Material IN' : 'Material OUT',
+      code: scannedCode,
+      name: mat.name,
+      qty: qty,
+      unit: mat.unit,
+      reference: ref,
+      note: note,
+      time: now
+    };
+
     const isIn = mode === 'in';
     const icon = document.getElementById('suc-icon');
     icon.className = 'success-icon ' + mode;
@@ -786,6 +810,29 @@ function doSubmit(mode) {
 
 document.getElementById('submit-in').addEventListener('click', () => doSubmit('in'));
 document.getElementById('submit-out').addEventListener('click', () => doSubmit('out'));
+
+// ── WHATSAPP SHARE ──
+document.getElementById('btn-share-wa').addEventListener('click', () => {
+  if (!lastTx) {
+    showToast('Belum ada transaksi untuk dibagikan');
+    return;
+  }
+
+  const t = lastTx;
+  const lines = [
+    'SpareTrack — Transaksi Material',
+    `Tipe: ${t.typeLabel}`,
+    `Kode: ${t.code}`,
+    `Nama: ${t.name}`,
+    `Qty: ${t.qty} ${t.unit}`,
+    `Referensi: ${t.reference}`,
+    `Catatan: ${t.note ? t.note : '-'}`,
+    `Waktu: ${formatTime(t.time)}`
+  ];
+
+  const waUrl = 'https://wa.me/?text=' + encodeURIComponent(lines.join('\n'));
+  window.open(waUrl, '_blank');
+});
 
 // ── LOG ──
 function addLogItem(mode, name, ref, qty, time) {
