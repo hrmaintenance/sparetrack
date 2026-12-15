@@ -541,7 +541,7 @@ function resetForm(mode) {
   }
 }
 
-// ── BARCODE SCANNER (ZXing, cocok untuk barcode 1D) ──
+// ── BARCODE SCANNER (ZXing, cocok untuk barcode 1D + iPhone Safari) ──
 const ZX = window.ZXing;
 let codeReader = null;
 let scannerRunning = { in: false, out: false };
@@ -555,6 +555,15 @@ function stopScanner(mode) {
   if (label) label.textContent = 'Scan Barcode';
   const ph = document.getElementById('scan-placeholder-' + mode);
   if (ph) ph.style.display = 'flex';
+}
+
+async function requestCameraPermission() {
+  // Memaksa iPhone Safari menampilkan prompt izin kamera
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: { ideal: "environment" } },
+    audio: false
+  });
+  stream.getTracks().forEach(t => t.stop());
 }
 
 function onScanSuccess(mode, decodedText) {
@@ -590,12 +599,15 @@ function onScanSuccess(mode, decodedText) {
         document.getElementById('result-out').classList.add('visible');
         document.getElementById('submit-out').disabled = false;
       }
+
       if (data.status !== 'found') showToast('Material tidak ada di Master, kode disimpan');
     })
     .catch(() => {
       document.getElementById('loading').classList.remove('visible');
+
       scannedCode = decodedText;
       MATERIALS[decodedText] = { name: decodedText, unit: 'pcs', stock: 0 };
+
       if (mode === 'in') {
         document.getElementById('res-in-code').textContent = decodedText;
         document.getElementById('res-in-name').textContent = decodedText;
@@ -609,12 +621,12 @@ function onScanSuccess(mode, decodedText) {
         document.getElementById('result-out').classList.add('visible');
         document.getElementById('submit-out').disabled = false;
       }
+
       showToast('Offline: kode barcode disimpan langsung');
     });
 }
 
-function startScanner(mode) {
-  showToast('startScanner jalan. ZX=' + (window.ZXing ? 'OK' : 'NULL'));
+async function startScanner(mode) {
   const videoId = 'qr-reader-' + mode;
   const ph = document.getElementById('scan-placeholder-' + mode);
   const label = document.getElementById('scan-btn-' + mode + '-label');
@@ -624,50 +636,53 @@ function startScanner(mode) {
   // Toggle stop
   if (scannerRunning[mode]) { stopScanner(mode); return; }
 
-  if (ph) ph.style.display = 'none';
-  if (label) label.textContent = 'Stop Kamera';
+  try {
+    if (ph) ph.style.display = 'none';
+    if (label) label.textContent = 'Stop Kamera';
 
-  // init sekali
-  if (!codeReader) {
-    const hints = new Map();
-    hints.set(ZX.DecodeHintType.POSSIBLE_FORMATS, [
-      ZX.BarcodeFormat.CODE_128,
-      ZX.BarcodeFormat.EAN_13,
-      ZX.BarcodeFormat.EAN_8,
-      ZX.BarcodeFormat.CODE_39,
-      ZX.BarcodeFormat.ITF,
-      ZX.BarcodeFormat.UPC_A,
-      ZX.BarcodeFormat.UPC_E
-    ]);
-    codeReader = new ZX.BrowserMultiFormatContinuousReader(hints, 300);
-  }
+    // init reader sekali
+    if (!codeReader) {
+      const hints = new Map();
+      hints.set(ZX.DecodeHintType.POSSIBLE_FORMATS, [
+        ZX.BarcodeFormat.CODE_128,
+        ZX.BarcodeFormat.EAN_13,
+        ZX.BarcodeFormat.EAN_8,
+        ZX.BarcodeFormat.CODE_39,
+        ZX.BarcodeFormat.ITF,
+        ZX.BarcodeFormat.UPC_A,
+        ZX.BarcodeFormat.UPC_E
+      ]);
+      codeReader = new ZX.BrowserMultiFormatContinuousReader(hints, 300);
+    }
 
-  codeReader.listVideoInputDevices()
-    .then(devices => {
-      if (!devices || devices.length === 0) throw new Error('Kamera tidak ditemukan');
-      // pilih kamera belakang jika ada
-      const back = devices.find(d => (d.label || '').toLowerCase().includes('back') || (d.label || '').toLowerCase().includes('rear'))
-        || devices[devices.length - 1];
+    // Paksa permission kamera muncul di iPhone
+    await requestCameraPermission();
 
-      scannerRunning[mode] = true;
-      codeReader.decodeFromVideoDevice(back.deviceId, videoId, (result, err) => {
+    scannerRunning[mode] = true;
+
+    // Lebih stabil di iPhone daripada memilih deviceId manual
+    await codeReader.decodeFromConstraints(
+      { video: { facingMode: { ideal: "environment" } }, audio: false },
+      videoId,
+      (result, err) => {
         if (!scannerRunning[mode]) return;
-        if (result && result.getText) {
-          onScanSuccess(mode, result.getText());
-        }
-      });
-    })
-    .catch(err => {
-      scannerRunning[mode] = false;
-      if (ph) ph.style.display = 'flex';
-      if (label) label.textContent = 'Scan Barcode';
-      showToast('Gagal membuka kamera: ' + (err && err.message ? err.message : err));
-    });
+        if (result && result.getText) onScanSuccess(mode, result.getText());
+      }
+    );
+
+  } catch (err) {
+    scannerRunning[mode] = false;
+    if (ph) ph.style.display = 'flex';
+    if (label) label.textContent = 'Scan Barcode';
+    showToast('Gagal membuka kamera: ' + (err && err.message ? err.message : err));
+  }
 }
 
+// Event tombol scan
 document.getElementById('scan-btn-in').addEventListener('click', () => startScanner('in'));
 document.getElementById('scan-btn-out').addEventListener('click', () => startScanner('out'));
 
+// Manual input tetap
 document.getElementById('manual-btn-in').addEventListener('click', () => {
   stopScanner('in');
   const code = prompt('Masukkan kode material:');
