@@ -121,10 +121,10 @@
     height: 220px; display: flex; align-items: center; justify-content: center; overflow: hidden;
   }
   #qr-reader-in, #qr-reader-out {
-  width: 100% !important;
-  height: 220px !important;
-  object-fit: cover;
-  background: #1A2332;
+    width: 100% !important;
+    height: 220px !important;
+    object-fit: cover;
+    background: #1A2332;
   }
   #qr-reader-in img, #qr-reader-out img { display: none !important; }
   #qr-reader-in button, #qr-reader-out button { display: none !important; }
@@ -217,6 +217,7 @@
   .success-actions { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 320px; }
   .btn-again { padding: 14px; border-radius: var(--radius); border: 1.5px solid var(--border); background: var(--surface); font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; font-family: inherit; -webkit-tap-highlight-color: transparent; }
   .btn-home { padding: 14px; border-radius: var(--radius); border: none; background: var(--ink); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; -webkit-tap-highlight-color: transparent; }
+  .btn-wa { padding: 14px; border-radius: var(--radius); border: none; background: #25D366; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit; -webkit-tap-highlight-color: transparent; }
 
   /* LOADING */
   .loading-overlay { display: none; position: fixed; inset: 0; background: rgba(26,35,50,0.45); z-index: 200; align-items: center; justify-content: center; flex-direction: column; gap: 16px; }
@@ -464,6 +465,7 @@
       <div class="success-actions">
         <button class="btn-again" id="btn-again">Transaksi Lagi</button>
         <button class="btn-home" id="btn-home-suc">Kembali ke Home</button>
+        <button class="btn-wa" id="btn-share-wa" type="button">Share WhatsApp</button>
       </div>
     </div>
   </div>
@@ -490,6 +492,7 @@ const MATERIALS = {};
 let currentMode = 'in';
 let scannedCode = null;
 let sessionIn = 0, sessionOut = 0;
+let lastTx = null;
 
 // ── CLOCK ──
 function updateClock() {
@@ -541,7 +544,7 @@ function resetForm(mode) {
   }
 }
 
-// ── BARCODE SCANNER (ZXing 1D, iPhone Safari friendly, no ContinuousReader) ──
+// ── BARCODE SCANNER ──
 const ZX = window.ZXing;
 let codeReader = null;
 let scannerRunning = { in: false, out: false };
@@ -598,15 +601,12 @@ function onScanSuccess(mode, decodedText) {
         document.getElementById('result-out').classList.add('visible');
         document.getElementById('submit-out').disabled = false;
       }
-
       if (data.status !== 'found') showToast('Material tidak ada di Master, kode disimpan');
     })
     .catch(() => {
       document.getElementById('loading').classList.remove('visible');
-
       scannedCode = decodedText;
       MATERIALS[decodedText] = { name: decodedText, unit: 'pcs', stock: 0 };
-
       if (mode === 'in') {
         document.getElementById('res-in-code').textContent = decodedText;
         document.getElementById('res-in-name').textContent = decodedText;
@@ -620,7 +620,6 @@ function onScanSuccess(mode, decodedText) {
         document.getElementById('result-out').classList.add('visible');
         document.getElementById('submit-out').disabled = false;
       }
-
       showToast('Offline: kode barcode disimpan langsung');
     });
 }
@@ -638,15 +637,12 @@ async function startScanner(mode) {
     if (ph) ph.style.display = 'none';
     if (label) label.textContent = 'Stop Kamera';
 
-    // init reader sekali (class ini umumnya ada di semua build ZXing)
     if (!codeReader) codeReader = new ZX.BrowserMultiFormatReader();
 
-    // Paksa permission kamera muncul
     await requestCameraPermission();
 
     scannerRunning[mode] = true;
 
-    // Mulai decode (akan terus scan sampai kita stop)
     await codeReader.decodeFromConstraints(
       { video: { facingMode: { ideal: "environment" } }, audio: false },
       videoId,
@@ -712,21 +708,18 @@ function doSubmit(mode) {
   document.getElementById('loading').classList.add('visible');
   document.getElementById('loading-text').textContent = 'Mengirim ke Google Sheet…';
 
-  // Buat hidden iframe sebagai target form (bypass CORS)
   const iframeName = 'hidden-submit-' + Date.now();
   const iframe = document.createElement('iframe');
   iframe.name = iframeName;
   iframe.style.display = 'none';
   document.body.appendChild(iframe);
 
-  // Buat hidden form
   const form = document.createElement('form');
   form.method = 'POST';
   form.action = API_URL;
   form.target = iframeName;
   form.style.display = 'none';
 
-  // Payload sebagai JSON string di satu field
   const payload = JSON.stringify({
     type:      mode === 'in' ? 'IN' : 'OUT',
     code:      scannedCode,
@@ -744,15 +737,10 @@ function doSubmit(mode) {
   input.value = payload;
   form.appendChild(input);
   document.body.appendChild(form);
-
-  // Submit form ke iframe
   form.submit();
 
-  // Anggap sukses setelah 2.5 detik (iframe tidak bisa dibaca karena cross-origin)
   setTimeout(() => {
     document.getElementById('loading').classList.remove('visible');
-
-    // Cleanup
     document.body.removeChild(form);
     setTimeout(() => { try { document.body.removeChild(iframe); } catch(e){} }, 1000);
 
@@ -761,6 +749,19 @@ function doSubmit(mode) {
     document.getElementById('stat-in').textContent = sessionIn;
     document.getElementById('stat-out').textContent = sessionOut;
     addLogItem(mode, mat.name, ref, qty, now);
+
+    // Simpan data transaksi terakhir untuk Share WhatsApp
+    lastTx = {
+      mode,
+      typeLabel: mode === 'in' ? 'Material IN' : 'Material OUT',
+      code: scannedCode,
+      name: mat.name,
+      qty: qty,
+      unit: mat.unit,
+      reference: ref,
+      note: note,
+      time: now
+    };
 
     const isIn = mode === 'in';
     const icon = document.getElementById('suc-icon');
@@ -783,6 +784,23 @@ function doSubmit(mode) {
 
 document.getElementById('submit-in').addEventListener('click', () => doSubmit('in'));
 document.getElementById('submit-out').addEventListener('click', () => doSubmit('out'));
+
+// ── WHATSAPP SHARE ──
+document.getElementById('btn-share-wa').addEventListener('click', () => {
+  if (!lastTx) { showToast('Belum ada transaksi untuk dibagikan'); return; }
+  const t = lastTx;
+  const lines = [
+    'SpareTrack — Transaksi Material',
+    'Tipe: ' + t.typeLabel,
+    'Kode: ' + t.code,
+    'Nama: ' + t.name,
+    'Qty: ' + t.qty + ' ' + t.unit,
+    'Referensi: ' + t.reference,
+    'Catatan: ' + (t.note || '-'),
+    'Waktu: ' + formatTime(t.time)
+  ];
+  window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank');
+});
 
 // ── LOG ──
 function addLogItem(mode, name, ref, qty, time) {
