@@ -1,8 +1,6 @@
 <!doctype html>
 <html lang="id">
 <head>
-<!-- Pretendard: 설치본 → jsDelivr CDN 순으로 시도. 둘 다 안 되면 문서의 대체 글꼴로 표시된다. -->
-<style data-pgpt-fonts>@font-face{font-family:"Pretendard";font-weight:400;font-display:swap;src:local("Pretendard Regular"),local("Pretendard Variable"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Regular.woff2") format("woff2");}@font-face{font-family:"Pretendard";font-weight:500;font-display:swap;src:local("Pretendard Medium"),local("Pretendard Variable"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Medium.woff2") format("woff2");}@font-face{font-family:"Pretendard";font-weight:600;font-display:swap;src:local("Pretendard SemiBold"),local("Pretendard Variable"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-SemiBold.woff2") format("woff2");}@font-face{font-family:"Pretendard";font-weight:700;font-display:swap;src:local("Pretendard Bold"),local("Pretendard Variable"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Bold.woff2") format("woff2");}</style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Aux. Sparepart - QHX56</title>
@@ -432,6 +430,10 @@
         </div>
       </div>
       <div class="field">
+        <label>Lokasi Rak</label>
+        <input type="text" id="in-rak" placeholder="Contoh: RAK-A1, B3" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="field">
         <label>Catatan (opsional)</label>
         <input type="text" id="in-note" placeholder="Tambahkan catatan..." autocomplete="off">
       </div>
@@ -496,6 +498,10 @@
         </div>
       </div>
       <div class="field">
+        <label>Lokasi Rak</label>
+        <input type="text" id="out-rak" placeholder="Contoh: RAK-A1, B3" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="field">
         <label>Catatan (opsional)</label>
         <input type="text" id="out-note" placeholder="Tambahkan catatan..." autocomplete="off">
       </div>
@@ -557,8 +563,9 @@ const USERS = {
 // ══════════════════════════════════════════
 
 // ── CONFIG ──
-const API_URL = 'https://script.google.com/macros/s/AKfycbzdJr1V_RuGzbGelqowq8Ns4DV42G8zCsan7fScVxTYf2IECQvS66JoU33e7wMivEhT/exec';
-
+//const API_URL = 'https://script.google.com/macros/s/AKfycbzdJr1V_RuGzbGelqowq8Ns4DV42G8zCsan7fScVxTYf2IECQvS66JoU33e7wMivEhT/exec';
+const API_URL ='https://script.google.com/macros/s/AKfycbwglWNyCMMmub8Wep0-n9sliwaOaEHQSyER4WE3Tj7Iryh4MGSbCXn9X1RJ8QyErckjXQ/exec';
+  
 // ── STATE ──
 const MATERIALS = {};
 let currentMode = 'in';
@@ -631,12 +638,14 @@ function resetForm(mode) {
   if (mode === 'in') {
     document.getElementById('in-po').value = '';
     document.getElementById('in-qty').value = 1;
+    document.getElementById('in-rak').value = '';
     document.getElementById('in-note').value = '';
     document.getElementById('result-in').classList.remove('visible');
     document.getElementById('submit-in').disabled = true;
   } else {
     document.getElementById('out-wo').value = '';
     document.getElementById('out-qty').value = 1;
+    document.getElementById('out-rak').value = '';
     document.getElementById('out-note').value = '';
     document.getElementById('result-out').classList.remove('visible');
     document.getElementById('submit-out').disabled = true;
@@ -786,6 +795,9 @@ function doSubmit(mode) {
   const ref = mode === 'in'
     ? document.getElementById('in-po').value.trim() || '—'
     : document.getElementById('out-wo').value.trim() || '—';
+  const rak = mode === 'in'
+    ? document.getElementById('in-rak').value.trim()
+    : document.getElementById('out-rak').value.trim();
   const note = mode === 'in'
     ? document.getElementById('in-note').value.trim()
     : document.getElementById('out-note').value.trim();
@@ -806,7 +818,7 @@ function doSubmit(mode) {
     type: mode === 'in' ? 'IN' : 'OUT',
     code: scannedCode, name: mat.name,
     qty, unit: mat.unit, reference: ref,
-    note, operator: currentOperator
+    lokasiRak: rak, note, operator: currentOperator
   });
 
   const input = document.createElement('input');
@@ -829,7 +841,7 @@ function doSubmit(mode) {
     lastTx = {
       mode, typeLabel: mode === 'in' ? 'Material IN' : 'Material OUT',
       code: scannedCode, name: mat.name, qty, unit: mat.unit,
-      reference: ref, note, operator: currentOperator, time: now
+      reference: ref, lokasiRak: rak, note, operator: currentOperator, time: now
     };
 
     const isIn = mode === 'in';
@@ -860,7 +872,7 @@ document.getElementById('btn-share-wa').addEventListener('click', () => {
   if (!lastTx) { showToast('Belum ada transaksi untuk dibagikan'); return; }
   const t = lastTx;
   const lines = [
-    '*Aux. Sparepart - QHX56*',
+    'Aux. Sparepart - QHX56',
     ' ',
     'Tipe: ' + t.typeLabel,
     'QCode: ' + t.code,
@@ -868,6 +880,7 @@ document.getElementById('btn-share-wa').addEventListener('click', () => {
     ' ',
     'Qty: ' + t.qty + ' ' + t.unit,
     'PO No.: ' + t.reference,
+    'Lokasi Rak: ' + (t.lokasiRak || '-'),
     'Catatan: ' + (t.note || '-'),
     'Submit by: ' + t.operator,
     'Waktu: ' + formatTime(t.time)
