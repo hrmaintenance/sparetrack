@@ -541,7 +541,7 @@ function resetForm(mode) {
   }
 }
 
-// ── BARCODE SCANNER (ZXing, cocok untuk barcode 1D + iPhone Safari) ──
+// ── BARCODE SCANNER (ZXing 1D, iPhone Safari friendly, no ContinuousReader) ──
 const ZX = window.ZXing;
 let codeReader = null;
 let scannerRunning = { in: false, out: false };
@@ -558,7 +558,6 @@ function stopScanner(mode) {
 }
 
 async function requestCameraPermission() {
-  // Memaksa iPhone Safari menampilkan prompt izin kamera
   const stream = await navigator.mediaDevices.getUserMedia({
     video: { facingMode: { ideal: "environment" } },
     audio: false
@@ -633,34 +632,21 @@ async function startScanner(mode) {
 
   if (!ZX) { showToast('Library scanner belum termuat'); return; }
 
-  // Toggle stop
   if (scannerRunning[mode]) { stopScanner(mode); return; }
 
   try {
     if (ph) ph.style.display = 'none';
     if (label) label.textContent = 'Stop Kamera';
 
-    // init reader sekali
-    if (!codeReader) {
-      const hints = new Map();
-      hints.set(ZX.DecodeHintType.POSSIBLE_FORMATS, [
-        ZX.BarcodeFormat.CODE_128,
-        ZX.BarcodeFormat.EAN_13,
-        ZX.BarcodeFormat.EAN_8,
-        ZX.BarcodeFormat.CODE_39,
-        ZX.BarcodeFormat.ITF,
-        ZX.BarcodeFormat.UPC_A,
-        ZX.BarcodeFormat.UPC_E
-      ]);
-      codeReader = new ZX.BrowserMultiFormatContinuousReader(hints, 300);
-    }
+    // init reader sekali (class ini umumnya ada di semua build ZXing)
+    if (!codeReader) codeReader = new ZX.BrowserMultiFormatReader();
 
-    // Paksa permission kamera muncul di iPhone
+    // Paksa permission kamera muncul
     await requestCameraPermission();
 
     scannerRunning[mode] = true;
 
-    // Lebih stabil di iPhone daripada memilih deviceId manual
+    // Mulai decode (akan terus scan sampai kita stop)
     await codeReader.decodeFromConstraints(
       { video: { facingMode: { ideal: "environment" } }, audio: false },
       videoId,
@@ -678,11 +664,9 @@ async function startScanner(mode) {
   }
 }
 
-// Event tombol scan
 document.getElementById('scan-btn-in').addEventListener('click', () => startScanner('in'));
 document.getElementById('scan-btn-out').addEventListener('click', () => startScanner('out'));
 
-// Manual input tetap
 document.getElementById('manual-btn-in').addEventListener('click', () => {
   stopScanner('in');
   const code = prompt('Masukkan kode material:');
