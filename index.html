@@ -1,9 +1,11 @@
 <!doctype html>
 <html lang="id">
 <head>
+<!-- Pretendard: 설치본 → jsDelivr CDN 순으로 시도. 둘 다 안 되면 문서의 대체 글꼴로 표시된다. -->
+<style data-pgpt-fonts>@font-face{font-family:"Pretendard";font-weight:400;font-display:swap;src:local("Pretendard Regular"),local("Pretendard Variable"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Regular.woff2") format("woff2");}@font-face{font-family:"Pretendard";font-weight:500;font-display:swap;src:local("Pretendard Medium"),local("Pretendard Variable"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Medium.woff2") format("woff2");}@font-face{font-family:"Pretendard";font-weight:600;font-display:swap;src:local("Pretendard SemiBold"),local("Pretendard Variable"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-SemiBold.woff2") format("woff2");}@font-face{font-family:"Pretendard";font-weight:700;font-display:swap;src:local("Pretendard Bold"),local("Pretendard Variable"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Bold.woff2") format("woff2");}</style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>SpareTrack — IN/OUT</title>
+<title>Aux. Sparepart - QHX56</title>
 <script src="./zxing.min.js"></script>
 <style>
   :root {
@@ -31,7 +33,7 @@
     align-items: center;
   }
 
-    /* LOGIN */
+  /* LOGIN */
   .login-overlay {
     position: fixed; inset: 0; z-index: 500;
     background: var(--bg);
@@ -64,7 +66,7 @@
     font-size: 12px; color: var(--out-color);
     text-align: center; min-height: 16px;
   }
-  
+
   /* TOP BAR */
   .topbar {
     width: 100%; max-width: 480px;
@@ -155,10 +157,8 @@
     height: 220px; display: flex; align-items: center; justify-content: center; overflow: hidden;
   }
   #qr-reader-in, #qr-reader-out {
-    width: 100% !important;
-    height: 220px !important;
-    object-fit: cover;
-    background: #1A2332;
+    width: 100% !important; height: 220px !important;
+    object-fit: cover; background: #1A2332;
   }
   #qr-reader-in img, #qr-reader-out img { display: none !important; }
   #qr-reader-in button, #qr-reader-out button { display: none !important; }
@@ -269,6 +269,34 @@
 </head>
 <body>
 
+<!-- LOGIN OVERLAY -->
+<div class="login-overlay" id="login-overlay">
+  <div class="login-box">
+    <div class="login-logo">
+      <svg width="48" height="48" viewBox="0 0 32 32" fill="none">
+        <rect width="32" height="32" rx="9" fill="#1A7F5A"/>
+        <path d="M8 12h16M8 16h10M8 20h13" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="23" cy="20" r="4" fill="#fff" opacity="0.2"/>
+        <path d="M21.5 20h3M23 18.5v3" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <div class="login-title">Aux. Sparepart - QHX56</div>
+      <div class="login-sub">Masukkan ID dan password untuk melanjutkan</div>
+    </div>
+    <div class="login-fields">
+      <div class="field">
+        <label>ID Operator</label>
+        <input type="text" id="login-id" placeholder="Masukkan ID operator" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="login-pass" placeholder="Masukkan password">
+      </div>
+    </div>
+    <div class="login-error" id="login-error"></div>
+    <button class="login-btn" id="login-btn">Masuk</button>
+  </div>
+</div>
+
 <!-- TOP BAR -->
 <div class="topbar">
   <div class="topbar-logo">
@@ -292,7 +320,7 @@
   <div class="screen active" id="screen-home">
     <div class="home-greeting">
       <h2>Selamat datang</h2>
-      <p>Pilih jenis transaksi material</p>
+      <p id="greeting-operator">Pilih jenis transaksi material</p>
     </div>
     <div class="menu-grid">
       <div class="menu-card in-card" tabindex="0" id="btn-go-in">
@@ -494,6 +522,7 @@
         <div class="success-row"><span>Nama Material</span><span id="suc-name">—</span></div>
         <div class="success-row"><span>Quantity</span><span id="suc-qty">—</span></div>
         <div class="success-row"><span>Referensi</span><span id="suc-ref">—</span></div>
+        <div class="success-row"><span>Operator</span><span id="suc-operator">—</span></div>
         <div class="success-row"><span>Waktu</span><span id="suc-time">—</span></div>
       </div>
       <div class="success-actions">
@@ -516,28 +545,55 @@
 <div class="toast" id="toast"></div>
 
 <script>
-// ── CONFIG ──
-const API_URL = 'https://script.google.com/macros/s/AKfycbzdJr1V_RuGzbGelqowq8Ns4DV42G8zCsan7fScVxTYf2IECQvS66JoU33e7wMivEhT/exec';
-
 // ══════════════════════════════════════════
 // DAFTAR USER — tambah/hapus/ganti di sini
 // Format: 'id': 'password'
 // ══════════════════════════════════════════
 const USERS = {
-  'andika':  '1234',
-  'robert':  '1234',
-  'roy': '132142',
-  'fadhli':'1234'
+  'andi':  '1234',
+  'budi':  'abcd',
+  'citra': 'pass1'
 };
-  
-// ── LOCAL MATERIAL CACHE ──
-const MATERIALS = {};
+// ══════════════════════════════════════════
+
+// ── CONFIG ──
+const API_URL = 'https://script.google.com/macros/s/AKfycbzdJr1V_RuGzbGelqowq8Ns4DV42G8zCsan7fScVxTYf2IECQvS66JoU33e7wMivEhT/exec';
 
 // ── STATE ──
+const MATERIALS = {};
 let currentMode = 'in';
 let scannedCode = null;
 let sessionIn = 0, sessionOut = 0;
 let lastTx = null;
+let currentOperator = '';
+
+// ── LOGIN ──
+document.getElementById('login-btn').addEventListener('click', doLogin);
+document.getElementById('login-pass').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') doLogin();
+});
+
+function doLogin() {
+  const id   = document.getElementById('login-id').value.trim().toLowerCase();
+  const pass = document.getElementById('login-pass').value;
+  const err  = document.getElementById('login-error');
+
+  if (!id || !pass) {
+    err.textContent = 'ID dan password tidak boleh kosong.';
+    return;
+  }
+
+  if (USERS[id] && USERS[id] === pass) {
+    currentOperator = id;
+    err.textContent = '';
+    document.getElementById('login-overlay').style.display = 'none';
+    document.getElementById('greeting-operator').textContent = 'Halo, ' + id + '! Pilih jenis transaksi.';
+  } else {
+    err.textContent = 'ID atau password salah. Coba lagi.';
+    document.getElementById('login-pass').value = '';
+    document.getElementById('login-pass').focus();
+  }
+}
 
 // ── CLOCK ──
 function updateClock() {
@@ -558,12 +614,10 @@ function showScreen(id) {
 }
 
 document.getElementById('btn-go-in').addEventListener('click', () => {
-  currentMode = 'in'; scannedCode = null;
-  resetForm('in'); showScreen('in');
+  currentMode = 'in'; scannedCode = null; resetForm('in'); showScreen('in');
 });
 document.getElementById('btn-go-out').addEventListener('click', () => {
-  currentMode = 'out'; scannedCode = null;
-  resetForm('out'); showScreen('out');
+  currentMode = 'out'; scannedCode = null; resetForm('out'); showScreen('out');
 });
 document.getElementById('back-from-in').addEventListener('click', () => { stopScanner('in'); showScreen('home'); });
 document.getElementById('back-from-out').addEventListener('click', () => { stopScanner('out'); showScreen('home'); });
@@ -607,8 +661,7 @@ function stopScanner(mode) {
 
 async function requestCameraPermission() {
   const stream = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode: { ideal: "environment" } },
-    audio: false
+    video: { facingMode: { ideal: "environment" } }, audio: false
   });
   stream.getTracks().forEach(t => t.stop());
 }
@@ -623,16 +676,12 @@ function onScanSuccess(mode, decodedText) {
     .then(res => res.json())
     .then(data => {
       document.getElementById('loading').classList.remove('visible');
-      document.getElementById('loading-text').textContent = 'Mengirim ke Google Sheet…';
-
-      const code = data.status === 'found' ? data.code : decodedText;
-      const name = data.status === 'found' ? data.name : decodedText;
-      const unit = data.status === 'found' ? data.unit : 'pcs';
+      const code  = data.status === 'found' ? data.code  : decodedText;
+      const name  = data.status === 'found' ? data.name  : decodedText;
+      const unit  = data.status === 'found' ? data.unit  : 'pcs';
       const stock = data.status === 'found' ? data.stock : 0;
-
       scannedCode = code;
       MATERIALS[code] = { name, unit, stock };
-
       if (mode === 'in') {
         document.getElementById('res-in-code').textContent = code;
         document.getElementById('res-in-name').textContent = name;
@@ -673,21 +722,14 @@ async function startScanner(mode) {
   const videoId = 'qr-reader-' + mode;
   const ph = document.getElementById('scan-placeholder-' + mode);
   const label = document.getElementById('scan-btn-' + mode + '-label');
-
   if (!ZX) { showToast('Library scanner belum termuat'); return; }
-
   if (scannerRunning[mode]) { stopScanner(mode); return; }
-
   try {
     if (ph) ph.style.display = 'none';
     if (label) label.textContent = 'Stop Kamera';
-
     if (!codeReader) codeReader = new ZX.BrowserMultiFormatReader();
-
     await requestCameraPermission();
-
     scannerRunning[mode] = true;
-
     await codeReader.decodeFromConstraints(
       { video: { facingMode: { ideal: "environment" } }, audio: false },
       videoId,
@@ -696,7 +738,6 @@ async function startScanner(mode) {
         if (result && result.getText) onScanSuccess(mode, result.getText());
       }
     );
-
   } catch (err) {
     scannerRunning[mode] = false;
     if (ph) ph.style.display = 'flex';
@@ -707,7 +748,6 @@ async function startScanner(mode) {
 
 document.getElementById('scan-btn-in').addEventListener('click', () => startScanner('in'));
 document.getElementById('scan-btn-out').addEventListener('click', () => startScanner('out'));
-
 document.getElementById('manual-btn-in').addEventListener('click', () => {
   stopScanner('in');
   const code = prompt('Masukkan kode material:');
@@ -738,7 +778,7 @@ function formatTime(d) {
   return d.toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
 }
 
-// ── SUBMIT via hidden iframe (bypass CORS) ──
+// ── SUBMIT ──
 function doSubmit(mode) {
   if (!scannedCode) { showToast('Scan barcode terlebih dahulu'); return; }
   const mat = MATERIALS[scannedCode] || { name: scannedCode, unit: 'pcs', stock: 0 };
@@ -755,31 +795,22 @@ function doSubmit(mode) {
 
   const iframeName = 'hidden-submit-' + Date.now();
   const iframe = document.createElement('iframe');
-  iframe.name = iframeName;
-  iframe.style.display = 'none';
+  iframe.name = iframeName; iframe.style.display = 'none';
   document.body.appendChild(iframe);
 
   const form = document.createElement('form');
-  form.method = 'POST';
-  form.action = API_URL;
-  form.target = iframeName;
-  form.style.display = 'none';
+  form.method = 'POST'; form.action = API_URL;
+  form.target = iframeName; form.style.display = 'none';
 
   const payload = JSON.stringify({
-    type:      mode === 'in' ? 'IN' : 'OUT',
-    code:      scannedCode,
-    name:      mat.name,
-    qty:       qty,
-    unit:      mat.unit,
-    reference: ref,
-    note:      note,
-    operator:  'Operator'
+    type: mode === 'in' ? 'IN' : 'OUT',
+    code: scannedCode, name: mat.name,
+    qty, unit: mat.unit, reference: ref,
+    note, operator: currentOperator
   });
 
   const input = document.createElement('input');
-  input.type = 'hidden';
-  input.name = 'data';
-  input.value = payload;
+  input.type = 'hidden'; input.name = 'data'; input.value = payload;
   form.appendChild(input);
   document.body.appendChild(form);
   form.submit();
@@ -790,22 +821,15 @@ function doSubmit(mode) {
     setTimeout(() => { try { document.body.removeChild(iframe); } catch(e){} }, 1000);
 
     const now = new Date();
-    if (mode === 'in') { sessionIn++; } else { sessionOut++; }
+    if (mode === 'in') sessionIn++; else sessionOut++;
     document.getElementById('stat-in').textContent = sessionIn;
     document.getElementById('stat-out').textContent = sessionOut;
     addLogItem(mode, mat.name, ref, qty, now);
 
-    // Simpan data transaksi terakhir untuk Share WhatsApp
     lastTx = {
-      mode,
-      typeLabel: mode === 'in' ? 'Material IN' : 'Material OUT',
-      code: scannedCode,
-      name: mat.name,
-      qty: qty,
-      unit: mat.unit,
-      reference: ref,
-      note: note,
-      time: now
+      mode, typeLabel: mode === 'in' ? 'Material IN' : 'Material OUT',
+      code: scannedCode, name: mat.name, qty, unit: mat.unit,
+      reference: ref, note, operator: currentOperator, time: now
     };
 
     const isIn = mode === 'in';
@@ -822,6 +846,7 @@ function doSubmit(mode) {
     document.getElementById('suc-name').textContent = mat.name;
     document.getElementById('suc-qty').textContent = qty + ' ' + mat.unit;
     document.getElementById('suc-ref').textContent = ref;
+    document.getElementById('suc-operator').textContent = currentOperator;
     document.getElementById('suc-time').textContent = formatTime(now);
     showScreen('success');
   }, 2500);
@@ -835,13 +860,14 @@ document.getElementById('btn-share-wa').addEventListener('click', () => {
   if (!lastTx) { showToast('Belum ada transaksi untuk dibagikan'); return; }
   const t = lastTx;
   const lines = [
-    'SpareTrack — Transaksi Material',
+    'Aux. Sparepart - QHX56',
     'Tipe: ' + t.typeLabel,
     'Kode: ' + t.code,
     'Nama: ' + t.name,
     'Qty: ' + t.qty + ' ' + t.unit,
     'Referensi: ' + t.reference,
     'Catatan: ' + (t.note || '-'),
+    'Operator: ' + t.operator,
     'Waktu: ' + formatTime(t.time)
   ];
   window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank');
