@@ -31,6 +31,40 @@
     align-items: center;
   }
 
+    /* LOGIN */
+  .login-overlay {
+    position: fixed; inset: 0; z-index: 500;
+    background: var(--bg);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 32px 24px;
+  }
+  .login-box {
+    width: 100%; max-width: 360px;
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 32px 24px;
+    display: flex; flex-direction: column; gap: 20px;
+  }
+  .login-logo { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+  .login-logo .login-title { font-size: 18px; font-weight: 700; color: var(--ink); letter-spacing: -0.3px; }
+  .login-logo .login-sub { font-size: 12px; color: var(--ink-soft); }
+  .login-fields { display: flex; flex-direction: column; gap: 14px; }
+  .login-btn {
+    width: 100%; padding: 14px;
+    border-radius: var(--radius-sm); border: none;
+    background: var(--in-color); color: #fff;
+    font-size: 15px; font-weight: 700; font-family: inherit;
+    cursor: pointer; transition: opacity 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .login-btn:active { opacity: 0.85; }
+  .login-error {
+    font-size: 12px; color: var(--out-color);
+    text-align: center; min-height: 16px;
+  }
+  
   /* TOP BAR */
   .topbar {
     width: 100%; max-width: 480px;
@@ -485,6 +519,16 @@
 // ── CONFIG ──
 const API_URL = 'https://script.google.com/macros/s/AKfycbzdJr1V_RuGzbGelqowq8Ns4DV42G8zCsan7fScVxTYf2IECQvS66JoU33e7wMivEhT/exec';
 
+// ══════════════════════════════════════════
+// DAFTAR USER — tambah/hapus/ganti di sini
+// Format: 'id': 'password'
+// ══════════════════════════════════════════
+const USERS = {
+  'andika':  '1234',
+  'robert':  '1234',
+  'roy': '132142'
+};
+  
 // ── LOCAL MATERIAL CACHE ──
 const MATERIALS = {};
 
