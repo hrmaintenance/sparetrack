@@ -104,6 +104,7 @@
   .menu-card:active { transform: scale(0.97); }
   .menu-card.in-card:hover { border-color: var(--in-color); box-shadow: 0 4px 20px rgba(26,127,90,0.15); }
   .menu-card.out-card:hover { border-color: var(--out-color); box-shadow: 0 4px 20px rgba(192,57,43,0.15); }
+  .menu-card.stock-card-menu:hover { border-color: #3B5BDB; box-shadow: 0 4px 20px rgba(59,91,219,0.15); }
   .menu-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
   .in-card .menu-icon { background: var(--in-bg); }
   .out-card .menu-icon { background: var(--out-bg); }
@@ -251,6 +252,55 @@
   .btn-home { padding: 14px; border-radius: var(--radius); border: none; background: var(--ink); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; -webkit-tap-highlight-color: transparent; }
   .btn-wa { padding: 14px; border-radius: var(--radius); border: none; background: #25D366; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit; -webkit-tap-highlight-color: transparent; }
 
+  /* STOCK CHECK */
+  .stock-search-card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .search-tabs { display: flex; gap: 8px; }
+  .search-tab {
+    flex: 1; padding: 9px; border-radius: var(--radius-sm);
+    border: 1.5px solid var(--border); background: var(--bg);
+    font-size: 13px; font-weight: 600; color: var(--ink-soft);
+    cursor: pointer; font-family: inherit; transition: all 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .search-tab.active { background: #3B5BDB; color: #fff; border-color: #3B5BDB; }
+  .search-input-row { display: flex; gap: 8px; }
+  .search-input-row input {
+    flex: 1; padding: 12px 14px; border-radius: var(--radius-sm);
+    border: 1.5px solid var(--border); font-size: 15px; font-family: inherit;
+    color: var(--ink); background: var(--bg); outline: none;
+    transition: border-color 0.15s; -webkit-appearance: none;
+  }
+  .search-input-row input:focus { border-color: #3B5BDB; background: #fff; }
+  .search-go-btn {
+    padding: 12px 18px; border-radius: var(--radius-sm); border: none;
+    background: #3B5BDB; color: #fff; font-size: 14px; font-weight: 700;
+    cursor: pointer; font-family: inherit; -webkit-tap-highlight-color: transparent;
+    white-space: nowrap;
+  }
+  .search-go-btn:active { opacity: 0.85; }
+  .stock-result-list { display: flex; flex-direction: column; gap: 12px; }
+  .stock-card {
+    background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 16px; border-left: 4px solid #3B5BDB;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .stock-code { font-size: 12px; font-weight: 700; color: #3B5BDB; letter-spacing: 0.3px; }
+  .stock-name { font-size: 14px; font-weight: 700; color: var(--ink); line-height: 1.4; margin-top: 2px; }
+  .stock-info-row { display: flex; gap: 10px; }
+  .stock-badge-qty {
+    flex: 1; background: #EEF2FF; border-radius: var(--radius-sm);
+    padding: 10px 12px; text-align: center;
+  }
+  .stock-badge-qty .sq-num { font-size: 22px; font-weight: 700; color: #3B5BDB; }
+  .stock-badge-qty .sq-label { font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
+  .stock-badge-loc {
+    flex: 1; background: var(--bg); border-radius: var(--radius-sm);
+    padding: 10px 12px; text-align: center;
+  }
+  .stock-badge-loc .sl-val { font-size: 16px; font-weight: 700; color: var(--ink); }
+  .stock-badge-loc .sl-label { font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
+  .stock-empty { text-align: center; padding: 32px 16px; color: var(--ink-soft); font-size: 14px; }
+
   /* LOADING */
   .loading-overlay { display: none; position: fixed; inset: 0; background: rgba(26,35,50,0.45); z-index: 200; align-items: center; justify-content: center; flex-direction: column; gap: 16px; }
   .loading-overlay.visible { display: flex; }
@@ -343,6 +393,19 @@
         <div>
           <div class="menu-label">Material OUT</div>
           <div class="menu-desc">Pengeluaran sparepart dari gudang</div>
+        </div>
+      </div>
+      <div class="menu-card stock-card-menu" tabindex="0" id="btn-go-stock" style="border:2px solid transparent; grid-column: span 2;">
+        <div class="menu-icon" style="background:#EEF2FF;">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <circle cx="11" cy="11" r="7" stroke="#3B5BDB" stroke-width="2.2"/>
+            <path d="M17 17l3 3" stroke="#3B5BDB" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M11 8v3l2 2" stroke="#3B5BDB" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="menu-label" style="color:#3B5BDB;">Cek Stok</div>
+          <div class="menu-desc">Periksa jumlah stok dan lokasi rak material</div>
         </div>
       </div>
     </div>
@@ -534,6 +597,30 @@
     </button>
   </div>
 
+  <!-- STOCK CHECK -->
+  <div class="screen" id="screen-stock">
+    <div class="screen-header">
+      <button class="back-btn" id="back-from-stock" aria-label="Kembali">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M11 4L6 9l5 5" stroke="#1A2332" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <span class="screen-title">Cek Stok</span>
+      <span class="badge-type" style="background:#EEF2FF;color:#3B5BDB;">STOCK</span>
+    </div>
+    <div class="stock-search-card">
+      <div class="search-tabs">
+        <button class="search-tab active" id="tab-qcode">Cari by QCode</button>
+        <button class="search-tab" id="tab-desc">Cari by Description</button>
+      </div>
+      <div class="search-input-row">
+        <input type="text" id="stock-search-input" placeholder="Masukkan QCode..." autocomplete="off" spellcheck="false">
+        <button class="search-go-btn" id="stock-search-btn">Cari</button>
+      </div>
+    </div>
+    <div class="stock-result-list" id="stock-result-list">
+      <div class="stock-empty">Masukkan QCode atau kata kunci untuk mencari stok</div>
+    </div>
+  </div>
+
   <!-- SUCCESS -->
   <div class="screen" id="screen-success">
     <div class="success-wrap">
@@ -580,18 +667,18 @@
 const USERS = {
   'andika':  '130032',
   'robert':  '132494',
-  'hatib': '131638',
-  'helmi': '135962',
-  'fadhli': '132905',
-  'zidan': '130271',
-  'danu': '130178',
-  'abil': '129983',
-  'niko': '130316',
-  'yoga': '130340',
-  'odi': '130373',
-  'farhan': '130145',
-  'adit': '129994',
-  'roy': '132142'
+  'hatib':   '131638',
+  'helmi':   '135962',
+  'fadhli':  '132905',
+  'zidan':   '130271',
+  'danu':    '130178',
+  'abil':    '129983',
+  'niko':    '130316',
+  'yoga':    '130340',
+  'odi':     '130373',
+  'farhan':  '130145',
+  'adit':    '129994',
+  'roy':     '132142'
 };
 // ══════════════════════════════════════════
 
@@ -605,7 +692,7 @@ let scannedCode = null;
 let sessionIn = 0, sessionOut = 0;
 let lastTx = null;
 let currentOperator = '';
-let masterCache = {}; // cache PART MASTER
+let masterCache = {};
 
 // ── LOAD PART MASTER SAAT HALAMAN DIBUKA ──
 function loadMasterCache() {
@@ -677,8 +764,14 @@ document.getElementById('btn-go-in').addEventListener('click', () => {
 document.getElementById('btn-go-out').addEventListener('click', () => {
   currentMode = 'out'; scannedCode = null; resetForm('out'); showScreen('out');
 });
+document.getElementById('btn-go-stock').addEventListener('click', () => {
+  showScreen('stock');
+  document.getElementById('stock-search-input').value = '';
+  document.getElementById('stock-result-list').innerHTML = '<div class="stock-empty">Masukkan QCode atau kata kunci untuk mencari stok</div>';
+});
 document.getElementById('back-from-in').addEventListener('click', () => { stopScanner('in'); showScreen('home'); });
 document.getElementById('back-from-out').addEventListener('click', () => { stopScanner('out'); showScreen('home'); });
+document.getElementById('back-from-stock').addEventListener('click', () => showScreen('home'));
 document.getElementById('btn-home-suc').addEventListener('click', () => showScreen('home'));
 document.getElementById('btn-again').addEventListener('click', () => {
   scannedCode = null; resetForm(currentMode); showScreen(currentMode);
@@ -938,6 +1031,86 @@ document.getElementById('btn-share-wa').addEventListener('click', () => {
   ];
   window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank');
 });
+
+// ── STOCK CHECK ──
+let stockSearchMode = 'qcode';
+
+document.getElementById('tab-qcode').addEventListener('click', () => {
+  stockSearchMode = 'qcode';
+  document.getElementById('tab-qcode').classList.add('active');
+  document.getElementById('tab-desc').classList.remove('active');
+  document.getElementById('stock-search-input').placeholder = 'Masukkan QCode...';
+  document.getElementById('stock-search-input').value = '';
+});
+document.getElementById('tab-desc').addEventListener('click', () => {
+  stockSearchMode = 'desc';
+  document.getElementById('tab-desc').classList.add('active');
+  document.getElementById('tab-qcode').classList.remove('active');
+  document.getElementById('stock-search-input').placeholder = 'Masukkan kata kunci description...';
+  document.getElementById('stock-search-input').value = '';
+});
+
+document.getElementById('stock-search-btn').addEventListener('click', doStockSearch);
+document.getElementById('stock-search-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') doStockSearch();
+});
+
+function doStockSearch() {
+  const keyword = document.getElementById('stock-search-input').value.trim();
+  if (!keyword) { showToast('Masukkan kata kunci terlebih dahulu'); return; }
+
+  const list = document.getElementById('stock-result-list');
+  list.innerHTML = '<div class="stock-empty">Mencari...</div>';
+
+  const url = stockSearchMode === 'qcode'
+    ? API_URL + '?code=' + encodeURIComponent(keyword)
+    : API_URL + '?search=' + encodeURIComponent(keyword);
+
+  fetch(url)
+    .then(res => res.json())
+    .then(data => {
+      list.innerHTML = '';
+      if (stockSearchMode === 'qcode') {
+        if (data.status === 'found') {
+          list.appendChild(buildStockCard(data));
+        } else {
+          list.innerHTML = '<div class="stock-empty">QCode tidak ditemukan di STOCK MASTER</div>';
+        }
+      } else {
+        if (data.results && data.results.length > 0) {
+          data.results.forEach(item => list.appendChild(buildStockCard(item)));
+        } else {
+          list.innerHTML = '<div class="stock-empty">Tidak ada material yang cocok</div>';
+        }
+      }
+    })
+    .catch(() => {
+      list.innerHTML = '<div class="stock-empty">Gagal mengambil data. Periksa koneksi internet.</div>';
+    });
+}
+
+function buildStockCard(item) {
+  const card = document.createElement('div');
+  card.className = 'stock-card';
+  const qty = item.total !== undefined ? item.total : (item.stock || 0);
+  const loc = item.location || '-';
+  card.innerHTML = `
+    <div>
+      <div class="stock-code">${item.code}</div>
+      <div class="stock-name">${item.name}</div>
+    </div>
+    <div class="stock-info-row">
+      <div class="stock-badge-qty">
+        <div class="sq-num">${qty}</div>
+        <div class="sq-label">${item.unit || 'pcs'} &nbsp;·&nbsp; Total Stok</div>
+      </div>
+      <div class="stock-badge-loc">
+        <div class="sl-val">${loc}</div>
+        <div class="sl-label">Lokasi Rak</div>
+      </div>
+    </div>`;
+  return card;
+}
 
 // ── LOG ──
 function addLogItem(mode, name, ref, qty, time) {
