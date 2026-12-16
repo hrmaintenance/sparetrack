@@ -418,7 +418,18 @@
     </div>
     <div class="form-card">
       <div class="field">
-        <label>PO Number</label>
+        <label>Facility</label>
+        <select id="in-facility">
+          <option value="">-- Pilih Facility --</option>
+          <option value="CCS">CCS</option>
+          <option value="WTP">WTP</option>
+          <option value="RTS">RTS</option>
+          <option value="MTS5">MTS5</option>
+          <option value="WH">WH</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>PO / WO No.</label>
         <input type="text" id="in-po" placeholder="Contoh: PO-2024-001" autocomplete="off" spellcheck="false">
       </div>
       <div class="field">
@@ -486,7 +497,18 @@
     </div>
     <div class="form-card">
       <div class="field">
-        <label>Work Order / Tujuan</label>
+        <label>Facility</label>
+        <select id="out-facility">
+          <option value="">-- Pilih Facility --</option>
+          <option value="CCS">CCS</option>
+          <option value="WTP">WTP</option>
+          <option value="RTS">RTS</option>
+          <option value="MTS5">MTS5</option>
+          <option value="WH">WH</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>PO / WO No.</label>
         <input type="text" id="out-wo" placeholder="Contoh: WO-112 / Mesin A" autocomplete="off" spellcheck="false">
       </div>
       <div class="field">
@@ -636,6 +658,7 @@ document.getElementById('btn-again').addEventListener('click', () => {
 function resetForm(mode) {
   if (mode === 'in') {
     document.getElementById('in-po').value = '';
+    document.getElementById('in-facility').value = '';
     document.getElementById('in-qty').value = 1;
     document.getElementById('in-rak').value = '';
     document.getElementById('in-note').value = '';
@@ -643,6 +666,7 @@ function resetForm(mode) {
     document.getElementById('submit-in').disabled = true;
   } else {
     document.getElementById('out-wo').value = '';
+    document.getElementById('out-facility').value = '';
     document.getElementById('out-qty').value = 1;
     document.getElementById('out-rak').value = '';
     document.getElementById('out-note').value = '';
@@ -794,6 +818,9 @@ function doSubmit(mode) {
   const ref = mode === 'in'
     ? document.getElementById('in-po').value.trim() || '—'
     : document.getElementById('out-wo').value.trim() || '—';
+  const facility = mode === 'in'
+    ? document.getElementById('in-facility').value
+    : document.getElementById('out-facility').value;
   const rak = mode === 'in'
     ? document.getElementById('in-rak').value.trim()
     : document.getElementById('out-rak').value.trim();
@@ -815,6 +842,7 @@ function doSubmit(mode) {
       qty:       qty,
       unit:      mat.unit,
       reference: ref,
+      facility:  facility,
       lokasiRak: rak,
       note:      note,
       operator:  currentOperator
@@ -832,7 +860,7 @@ function doSubmit(mode) {
     lastTx = {
       mode, typeLabel: mode === 'in' ? 'Material IN' : 'Material OUT',
       code: scannedCode, name: mat.name, qty, unit: mat.unit,
-      reference: ref, lokasiRak: rak, note, operator: currentOperator, time: now
+      reference: ref, facility, lokasiRak: rak, note, operator: currentOperator, time: now
     };
 
     const isIn = mode === 'in';
@@ -870,7 +898,8 @@ document.getElementById('btn-share-wa').addEventListener('click', () => {
     'Description: ' + t.name,
     ' ',
     'Qty: ' + t.qty + ' ' + t.unit,
-    'PO No.: ' + t.reference,
+    'PO/WO No.: ' + t.reference,
+    'Facility: ' + (t.facility || '-'),
     'Lokasi Rak: ' + (t.lokasiRak || '-'),
     'Catatan: ' + (t.note || '-'),
     'Submit by: ' + t.operator,
