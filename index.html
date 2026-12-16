@@ -594,6 +594,25 @@ let scannedCode = null;
 let sessionIn = 0, sessionOut = 0;
 let lastTx = null;
 let currentOperator = '';
+let masterCache = {}; // cache PART MASTER
+
+// ── LOAD PART MASTER SAAT HALAMAN DIBUKA ──
+function loadMasterCache() {
+  fetch(API_URL + '?action=master')
+    .then(res => res.json())
+    .then(data => {
+      if (data && data.items) {
+        data.items.forEach(item => {
+          masterCache[item.code.toUpperCase()] = item;
+        });
+        console.log('PART MASTER loaded: ' + Object.keys(masterCache).length + ' items');
+      }
+    })
+    .catch(() => {
+      console.log('Gagal load PART MASTER, akan fetch per scan.');
+    });
+}
+loadMasterCache();
 
 // ── LOGIN ──
 document.getElementById('login-btn').addEventListener('click', doLogin);
