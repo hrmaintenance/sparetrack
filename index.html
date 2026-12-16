@@ -563,9 +563,8 @@ const USERS = {
 // ══════════════════════════════════════════
 
 // ── CONFIG ──
-//const API_URL = 'https://script.google.com/macros/s/AKfycbzdJr1V_RuGzbGelqowq8Ns4DV42G8zCsan7fScVxTYf2IECQvS66JoU33e7wMivEhT/exec';
-const API_URL ='https://script.google.com/macros/s/AKfycbwGiTppaxlECLMn2uaV6AMugCrq_mw_PW3pXQtdBI1buMWOLLyUYgkR2EosM3Ss73swNw/exec';
-  
+const API_URL = 'https://script.google.com/macros/s/AKfycbzdJr1V_RuGzbGelqowq8Ns4DV42G8zCsan7fScVxTYf2IECQvS66JoU33e7wMivEhT/exec';
+
 // ── STATE ──
 const MATERIALS = {};
 let currentMode = 'in';
@@ -805,32 +804,24 @@ function doSubmit(mode) {
   document.getElementById('loading').classList.add('visible');
   document.getElementById('loading-text').textContent = 'Mengirim ke Google Sheet…';
 
-  const iframeName = 'hidden-submit-' + Date.now();
-  const iframe = document.createElement('iframe');
-  iframe.name = iframeName; iframe.style.display = 'none';
-  document.body.appendChild(iframe);
-
-  const form = document.createElement('form');
-  form.method = 'POST'; form.action = API_URL;
-  form.target = iframeName; form.style.display = 'none';
-
-  const payload = JSON.stringify({
-    type: mode === 'in' ? 'IN' : 'OUT',
-    code: scannedCode, name: mat.name,
-    qty, unit: mat.unit, reference: ref,
-    lokasiRak: rak, note, operator: currentOperator
-  });
-
-  const input = document.createElement('input');
-  input.type = 'hidden'; input.name = 'data'; input.value = payload;
-  form.appendChild(input);
-  document.body.appendChild(form);
-  form.submit();
-
-  setTimeout(() => {
+  fetch(API_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      type:      mode === 'in' ? 'IN' : 'OUT',
+      code:      scannedCode,
+      name:      mat.name,
+      qty:       qty,
+      unit:      mat.unit,
+      reference: ref,
+      lokasiRak: rak,
+      note:      note,
+      operator:  currentOperator
+    })
+  })
+  .finally(() => {
     document.getElementById('loading').classList.remove('visible');
-    document.body.removeChild(form);
-    setTimeout(() => { try { document.body.removeChild(iframe); } catch(e){} }, 1000);
 
     const now = new Date();
     if (mode === 'in') sessionIn++; else sessionOut++;
@@ -861,7 +852,7 @@ function doSubmit(mode) {
     document.getElementById('suc-operator').textContent = currentOperator;
     document.getElementById('suc-time').textContent = formatTime(now);
     showScreen('success');
-  }, 2500);
+  });
 }
 
 document.getElementById('submit-in').addEventListener('click', () => doSubmit('in'));
